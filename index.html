@@ -321,7 +321,7 @@ function renderTickets() {
 
     const button = document.createElement("button");
     button.className = "ticket";
-    button.textContent = String(ticket.ticket_number).padStart(4, "0");
+    button.textContent = String(ticket.ticket_number).padStart(3, "0");
 
     if (status === "reserved") button.classList.add("reserved");
     else if (status === "paid") button.classList.add("paid");

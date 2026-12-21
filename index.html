@@ -29,9 +29,6 @@ label{font-weight:bold}
 .hidden{display:none}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1}
-.admin-raffle{border:1px solid #e2d9d4;border-radius:10px;padding:14px;margin:12px 0}
-.admin-raffle h4{margin:0 0 8px;color:#651d32}
-.admin-raffle p{margin:5px 0}
 footer{text-align:center;color:#777;padding:25px}
 </style>
 </head>
@@ -124,7 +121,7 @@ footer{text-align:center;color:#777;padding:25px}
 <div id="proofMessage" class="status hidden"></div>
 </section>
 
-<!-- ADMINISTRADOR -->
+<!-- ADMINISTRADOR: AHORA ESTÁ FUERA DE PROOFPANEL -->
 <section class="panel" id="adminPanel">
 <h2>Administración</h2>
 
@@ -176,12 +173,6 @@ footer{text-align:center;color:#777;padding:25px}
 
 <button id="createRaffleButton">Crear rifa</button>
 <div id="createRaffleMessage" class="status hidden"></div>
-
-<hr>
-
-<h3>Administrar rifas</h3>
-<div id="adminRafflesMessage" class="status">Inicia sesión para consultar tus rifas.</div>
-<div id="adminRafflesList"></div>
 </div>
 </section>
 
@@ -216,7 +207,7 @@ function money(value) {
   return Number(value || 0).toFixed(2);
 }
 
-// CARGAR RIFAS PUBLICADAS PARA LOS PARTICIPANTES
+// CARGAR RIFAS PUBLICADAS
 async function loadRaffles() {
   $("raffles").textContent = "Cargando rifas...";
 
@@ -259,19 +250,394 @@ async function loadRaffles() {
   });
 }
 
-// CARGAR RIFAS EN EL PANEL ADMINISTRATIVO
-async function loadAdminRaffles() {
-  $("adminRafflesMessage").textContent = "Cargando rifas...";
-  $("adminRafflesList").innerHTML = "";
+// ABRIR RIFA
+async function openRaffle(raffle) {
+  currentRaffle = raffle;
+  selectedTickets = [];
+  currentPage = 0;
+  currentReservation = null;
 
-  const { data, error } = await supabaseClient
-    .from("raffles")
-    .select("id,title,prize_title,price_mxn,ticket_count,status,created_at")
-    .order("created_at", { ascending: false });
+  $("rafflePanel").classList.remove("hidden");
+  $("reservePanel").classList.remove("hidden");
+  $("proofPanel").classList.add("hidden");
+
+  $("raffleTitle").textContent = raffle.title;
+  $("raffleDescription").textContent = raffle.description || "";
+  $("prize").textContent = raffle.prize_title || "Por anunciar";
+  $("price").textContent = money(raffle.price_mxn);
+
+  $("drawDate").textContent = raffle.draw_at
+    ? new Date(raffle.draw_at).toLocaleString("es-MX")
+    : "Por confirmar";
+
+  $("bankInstructions").textContent = raffle.bank_instructions ||
+    "Los datos de pago se publicarán próximamente.";
+
+  $("reserveMessage").classList.add("hidden");
+  $("ticketSearch").value = "";
+  $("ticketFilter").value = "all";
+
+  $("rafflePanel").scrollIntoView({behavior:"smooth"});
+
+  const { data, error } = await supabaseClient.rpc(
+    "get_public_ticket_status",
+    { p_raffle_id: raffle.id }
+  );
 
   if (error) {
-    message("adminRafflesMessage",
-      "No se pudieron cargar las rifas. Detalle: " + error.message);
+    $("ticketGrid").textContent = "No se pudo consultar el estado de los boletos.";
     console.error(error);
     return;
   }
+
+  ticketStatuses = data || [];
+  renderTickets();
+}
+
+// MOSTRAR BOLETOS
+function renderTickets() {
+  const search = $("ticketSearch").value.trim();
+  const filter = $("ticketFilter").value;
+
+  let list = ticketStatuses.filter(t => {
+    const status = String(t.status).toLowerCase();
+    const matchesFilter = filter === "all" || status === filter;
+    const matchesSearch = !search ||
+  String(t.ticket_number).padStart(3, "0").includes(search);
+    return matchesFilter && matchesSearch;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+  currentPage = Math.min(currentPage, totalPages - 1);
+
+  const page = list.slice(
+    currentPage * pageSize,
+    (currentPage + 1) * pageSize
+  );
+
+  $("ticketGrid").innerHTML = "";
+
+  page.forEach(ticket => {
+    const status = String(ticket.status).toLowerCase();
+
+    const button = document.createElement("button");
+    button.className = "ticket";
+    button.textContent = String(ticket.ticket_number).padStart(3, "0");
+
+    if (status === "reserved") button.classList.add("reserved");
+    else if (status === "paid") button.classList.add("paid");
+    else if (selectedTickets.includes(ticket.ticket_number)) button.classList.add("selected");
+
+    if (status !== "available") {
+      button.disabled = true;
+    } else {
+      button.addEventListener("click", () => toggleTicket(ticket.ticket_number));
+    }
+
+    $("ticketGrid").appendChild(button);
+  });
+
+  $("pageInfo").textContent =
+    "Página " + (currentPage + 1) + " de " + totalPages;
+
+  $("prevPage").disabled = currentPage === 0;
+  $("nextPage").disabled = currentPage >= totalPages - 1;
+
+  updateTotal();
+}
+
+function toggleTicket(number) {
+  if (selectedTickets.includes(number)) {
+    selectedTickets = selectedTickets.filter(n => n !== number);
+  } else {
+    if (selectedTickets.length >= 30) {
+      alert("Puedes seleccionar un máximo de 30 boletos por reservación.");
+      return;
+    }
+    selectedTickets.push(number);
+  }
+
+  renderTickets();
+}
+
+function updateTotal() {
+  $("selectedCount").textContent = selectedTickets.length;
+  $("total").textContent = money(
+    selectedTickets.length * Number(currentRaffle?.price_mxn || 0)
+  );
+}
+
+// CONTROLES DE BOLETOS
+$("ticketSearch").addEventListener("input", () => {
+  currentPage = 0;
+  renderTickets();
+});
+
+$("ticketFilter").addEventListener("change", () => {
+  currentPage = 0;
+  renderTickets();
+});
+
+$("prevPage").addEventListener("click", () => {
+  currentPage--;
+  renderTickets();
+});
+
+$("nextPage").addEventListener("click", () => {
+  currentPage++;
+  renderTickets();
+});
+
+// RESERVAR BOLETOS
+$("reserveButton").addEventListener("click", async () => {
+  if (!currentRaffle) return;
+
+  const name = $("customerName").value.trim();
+  const phone = $("customerPhone").value.trim();
+
+  if (!name || !phone) {
+    message("reserveMessage", "Escribe tu nombre y teléfono.");
+    return;
+  }
+
+  if (selectedTickets.length === 0) {
+    message("reserveMessage", "Selecciona al menos un boleto.");
+    return;
+  }
+
+  $("reserveButton").disabled = true;
+  $("reserveButton").textContent = "Procesando...";
+  $("reserveMessage").classList.add("hidden");
+
+  const { data, error } = await supabaseClient.rpc("reserve_tickets", {
+    p_raffle_id: currentRaffle.id,
+    p_numbers: selectedTickets,
+    p_customer_name: name,
+    p_customer_phone: phone
+  });
+
+  $("reserveButton").disabled = false;
+  $("reserveButton").textContent = "Reservar boletos";
+
+  if (error) {
+    console.error(error);
+    message("reserveMessage", "No se pudo completar la reservación. Puede que algún boleto ya haya sido reservado. Actualiza los boletos e intenta nuevamente.");
+    return;
+  }
+
+  const reservation = Array.isArray(data) ? data[0] : data;
+
+  if (!reservation || !reservation.order_id || !reservation.access_code) {
+    message("reserveMessage", "La respuesta de la reservación no fue válida. Contacta al administrador antes de volver a intentarlo.");
+    return;
+  }
+
+  currentReservation = reservation;
+
+  $("orderId").textContent = reservation.order_id;
+  $("accessCode").textContent = reservation.access_code;
+
+  $("proofPanel").classList.remove("hidden");
+
+  message(
+    "reserveMessage",
+    "¡Reservación creada! Tienes hasta " +
+    new Date(reservation.expires_at).toLocaleString("es-MX") +
+    " para completar el proceso de pago."
+  );
+
+  selectedTickets = [];
+
+  await openRaffle(currentRaffle);
+
+  $("proofPanel").classList.remove("hidden");
+  $("proofPanel").scrollIntoView({behavior:"smooth"});
+});
+
+// ENVIAR COMPROBANTE
+$("uploadButton").addEventListener("click", async () => {
+  if (!currentReservation) {
+    message("proofMessage", "No se encontró una reservación activa.");
+    return;
+  }
+
+  const file = $("proofFile").files[0];
+
+  if (!file) {
+    message("proofMessage", "Selecciona primero tu comprobante.");
+    return;
+  }
+
+  if (file.size > 8 * 1024 * 1024) {
+    message("proofMessage", "El archivo supera el límite de 8 MB.");
+    return;
+  }
+
+  const allowed = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/pdf"
+  ];
+
+  if (!allowed.includes(file.type)) {
+    message("proofMessage", "Formato no permitido. Usa JPG, PNG, WEBP o PDF.");
+    return;
+  }
+
+  $("uploadButton").disabled = true;
+  $("uploadButton").textContent = "Enviando...";
+
+  const form = new FormData();
+  form.append("order_id", currentReservation.order_id);
+  form.append("access_code", currentReservation.access_code);
+  form.append("file", file);
+
+  try {
+    const response = await fetch(
+      SUPABASE_URL + "/functions/v1/upload-payment-proof",
+      {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY },
+        body: form
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      message("proofMessage", result.error || "No se pudo enviar el comprobante.");
+    } else {
+      message("proofMessage", "¡Comprobante recibido! Tu pago queda pendiente de revisión por el administrador.");
+      $("uploadButton").disabled = true;
+      $("uploadButton").textContent = "Comprobante enviado";
+    }
+
+  } catch (error) {
+    console.error(error);
+    message("proofMessage", "No se pudo conectar con el servidor. Intenta nuevamente.");
+  } finally {
+    if (!$("uploadButton").disabled) {
+      $("uploadButton").textContent = "Enviar comprobante";
+    }
+  }
+});
+
+// MOSTRAR FORMULARIO DE ADMINISTRADOR
+$("adminToggle").addEventListener("click", () => {
+  $("adminLogin").classList.toggle("hidden");
+});
+
+// INICIAR SESIÓN
+$("adminLoginButton").addEventListener("click", async () => {
+  const email = $("adminEmail").value.trim();
+  const password = $("adminPassword").value;
+
+  if (!email || !password) {
+    message("adminLoginMessage", "Escribe tu correo y contraseña.");
+    return;
+  }
+
+  $("adminLoginButton").disabled = true;
+
+  const { error } = await supabaseClient.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  $("adminLoginButton").disabled = false;
+
+  if (error) {
+    message("adminLoginMessage", "No se pudo iniciar sesión. Verifica tus datos.");
+    return;
+  }
+
+  const { data: isAdmin, error: adminError } =
+    await supabaseClient.rpc("is_admin");
+
+  if (adminError || isAdmin !== true) {
+    await supabaseClient.auth.signOut();
+    message("adminLoginMessage", "Esta cuenta no tiene permisos administrativos.");
+    return;
+  }
+
+  $("adminLogin").classList.add("hidden");
+  $("adminDashboard").classList.remove("hidden");
+
+  message("adminLoginMessage", "Sesión iniciada correctamente.");
+});
+
+// CERRAR SESIÓN
+$("adminLogout").addEventListener("click", async () => {
+  await supabaseClient.auth.signOut();
+
+  $("adminDashboard").classList.add("hidden");
+  $("adminLogin").classList.remove("hidden");
+});
+
+// CREAR RIFA
+$("createRaffleButton").addEventListener("click", async () => {
+  const title = $("newTitle").value.trim();
+  const prize = $("newPrize").value.trim();
+  const description = $("newDescription").value.trim();
+  const price = Number($("newPrice").value);
+  const count = Number($("newCount").value);
+  const date = $("newDate").value;
+  const bank = $("newBank").value.trim();
+  const terms = $("newTerms").value.trim();
+
+  if (!title || !prize || !price || !count || !date) {
+    message("createRaffleMessage", "Completa título, premio, precio, cantidad y fecha.");
+    return;
+  }
+
+  if (price <= 0 || !Number.isInteger(count) || count < 1) {
+    message("createRaffleMessage", "Revisa el precio y la cantidad de boletos.");
+    return;
+  }
+
+  const drawAt = new Date(date);
+
+  if (Number.isNaN(drawAt.getTime()) || drawAt <= new Date()) {
+    message("createRaffleMessage", "La fecha del sorteo debe ser futura.");
+    return;
+  }
+
+  $("createRaffleButton").disabled = true;
+  $("createRaffleButton").textContent = "Creando...";
+
+  const { data, error } = await supabaseClient.rpc("admin_create_raffle", {
+    p_title: title,
+    p_prize_title: prize,
+    p_description: description,
+    p_price_mxn: price,
+    p_ticket_count: count,
+    p_draw_at: drawAt.toISOString(),
+    p_bank_instructions: bank,
+    p_terms: terms
+  });
+
+  $("createRaffleButton").disabled = false;
+  $("createRaffleButton").textContent = "Crear rifa";
+
+  if (error) {
+    console.error(error);
+    message("createRaffleMessage", "No se pudo crear la rifa: " + error.message);
+    return;
+  }
+
+  message(
+    "createRaffleMessage",
+    "Rifa creada. Identificador: " + data +
+    ". Vamos a comprobar su estado antes de publicarla."
+  );
+
+  await loadRaffles();
+});
+
+// INICIAR PÁGINA
+loadRaffles();
+
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Rifas Los Compadres</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f1ed;color:#29231f;font-family:Arial,sans-serif}
@@ -16,7 +17,7 @@ main{max-width:1000px;margin:25px auto;padding:0 15px}
 h2{color:#651d32;margin-top:0}
 button{background:#741f3a;color:white;border:0;padding:12px 18px;border-radius:8px;cursor:pointer;font-weight:bold}
 button:disabled{opacity:.45;cursor:not-allowed}
-input,select{width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;margin:6px 0 14px;font-size:16px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;margin:6px 0 14px;font-size:16px;font-family:Arial,sans-serif}
 label{font-weight:bold}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(55px,1fr));gap:7px;margin:15px 0}
 .ticket{padding:10px 2px;border-radius:6px;background:#e6f2e8;color:#17652b;border:1px solid #b8d9bd;font-size:13px}
@@ -31,18 +32,23 @@ label{font-weight:bold}
 footer{text-align:center;color:#777;padding:25px}
 </style>
 </head>
+
 <body>
+
 <header>
 <h1>🎟️ Rifas Los Compadres</h1>
 <p>¡Participa y gana!</p>
 </header>
 
 <main>
+
+<!-- RIFAS DISPONIBLES -->
 <section class="panel">
 <h2>Rifas disponibles</h2>
 <div id="raffles">Cargando rifas...</div>
 </section>
 
+<!-- DETALLES DE LA RIFA -->
 <section class="panel hidden" id="rafflePanel">
 <h2 id="raffleTitle"></h2>
 <p id="raffleDescription"></p>
@@ -52,11 +58,13 @@ footer{text-align:center;color:#777;padding:25px}
 <div class="status" id="bankInstructions"></div>
 
 <h2>Selecciona tus boletos</h2>
+
 <div class="row">
 <div>
 <label for="ticketSearch">Buscar número</label>
 <input id="ticketSearch" type="number" min="1" placeholder="Ej. 25">
 </div>
+
 <div>
 <label for="ticketFilter">Mostrar</label>
 <select id="ticketFilter">
@@ -67,97 +75,122 @@ footer{text-align:center;color:#777;padding:25px}
 </select>
 </div>
 </div>
+
 <p class="small">Verde: disponible · Gris: reservado · Oscuro: pagado · Vino: seleccionado</p>
+
 <div id="ticketGrid" class="grid"></div>
+
 <div class="row">
 <button id="prevPage">Anterior</button>
 <span id="pageInfo" class="small"></span>
 <button id="nextPage">Siguiente</button>
 </div>
+
 <p><strong>Boletos seleccionados:</strong> <span id="selectedCount">0</span></p>
 <p><strong>Total:</strong> $<span id="total">0.00</span> MXN</p>
 </section>
 
+<!-- RESERVACIÓN -->
 <section class="panel hidden" id="reservePanel">
 <h2>Datos para reservar</h2>
+
 <label for="customerName">Nombre completo</label>
 <input id="customerName" maxlength="120" placeholder="Tu nombre completo">
+
 <label for="customerPhone">Teléfono</label>
 <input id="customerPhone" type="tel" maxlength="20" placeholder="Tu número de teléfono">
+
 <button id="reserveButton">Reservar boletos</button>
 <div id="reserveMessage" class="status hidden"></div>
 </section>
 
+<!-- COMPROBANTE -->
 <section class="panel hidden" id="proofPanel">
 <h2>Enviar comprobante de pago</h2>
+
 <p>Tu reservación:</p>
 <p><strong>Folio:</strong> <span id="orderId"></span></p>
 <p><strong>Código de acceso:</strong> <span id="accessCode"></span></p>
+
 <p class="small">Guarda estos datos. Los necesitarás para identificar tu reservación.</p>
+
 <label for="proofFile">Selecciona tu comprobante (JPG, PNG, WEBP o PDF; máximo 8 MB)</label>
 <input id="proofFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
+
 <button id="uploadButton">Enviar comprobante</button>
 <div id="proofMessage" class="status hidden"></div>
-<section class="panel" id="adminPanel">
-  <h2>Administración</h2>
-  <button id="adminToggle">Entrar al administrador</button>
-
-  <div id="adminLogin" class="hidden">
-    <h3>Iniciar sesión</h3>
-    <label>Correo electrónico</label>
-    <input id="adminEmail" type="email" placeholder="Tu correo">
-
-    <label>Contraseña</label>
-    <input id="adminPassword" type="password" placeholder="Tu contraseña">
-
-    <button id="adminLoginButton">Iniciar sesión</button>
-    <div id="adminLoginMessage" class="status hidden"></div>
-  </div>
-
-  <div id="adminDashboard" class="hidden">
-    <p>Sesión administrativa iniciada.</p>
-    <button id="adminLogout">Cerrar sesión</button>
-
-    <h3>Crear una nueva rifa</h3>
-
-    <label>Título de la rifa</label>
-    <input id="newTitle" placeholder="Ej. Gran rifa de diciembre">
-
-    <label>Premio</label>
-    <input id="newPrize" placeholder="Ej. Automóvil">
-
-    <label>Descripción</label>
-    <textarea id="newDescription" rows="3" style="width:100%;padding:12px"></textarea>
-
-    <label>Precio por boleto (MXN)</label>
-    <input id="newPrice" type="number" min="1" step="0.01">
-
-    <label>Cantidad de boletos</label>
-    <input id="newCount" type="number" min="1" step="1">
-
-    <label>Fecha y hora del sorteo</label>
-    <input id="newDate" type="datetime-local">
-
-    <label>Instrucciones de pago</label>
-    <textarea id="newBank" rows="3" style="width:100%;padding:12px"></textarea>
-
-    <label>Bases y condiciones</label>
-    <textarea id="newTerms" rows="4" style="width:100%;padding:12px"></textarea>
-
-    <button id="createRaffleButton">Crear rifa</button>
-    <div id="createRaffleMessage" class="status hidden"></div>
-  </div>
 </section>
+
+<!-- ADMINISTRADOR: AHORA ESTÁ FUERA DE PROOFPANEL -->
+<section class="panel" id="adminPanel">
+<h2>Administración</h2>
+
+<button id="adminToggle">Entrar al administrador</button>
+
+<div id="adminLogin" class="hidden">
+<h3>Iniciar sesión</h3>
+
+<label for="adminEmail">Correo electrónico</label>
+<input id="adminEmail" type="email" placeholder="Tu correo">
+
+<label for="adminPassword">Contraseña</label>
+<input id="adminPassword" type="password" placeholder="Tu contraseña">
+
+<button id="adminLoginButton">Iniciar sesión</button>
+<div id="adminLoginMessage" class="status hidden"></div>
+</div>
+
+<div id="adminDashboard" class="hidden">
+<p>Sesión administrativa iniciada.</p>
+
+<button id="adminLogout">Cerrar sesión</button>
+
+<h3>Crear una nueva rifa</h3>
+
+<label for="newTitle">Título de la rifa</label>
+<input id="newTitle" placeholder="Ej. Gran rifa de diciembre">
+
+<label for="newPrize">Premio</label>
+<input id="newPrize" placeholder="Ej. Automóvil">
+
+<label for="newDescription">Descripción</label>
+<textarea id="newDescription" rows="3"></textarea>
+
+<label for="newPrice">Precio por boleto (MXN)</label>
+<input id="newPrice" type="number" min="1" step="0.01">
+
+<label for="newCount">Cantidad de boletos</label>
+<input id="newCount" type="number" min="1" step="1">
+
+<label for="newDate">Fecha y hora del sorteo</label>
+<input id="newDate" type="datetime-local">
+
+<label for="newBank">Instrucciones de pago</label>
+<textarea id="newBank" rows="3"></textarea>
+
+<label for="newTerms">Bases y condiciones</label>
+<textarea id="newTerms" rows="4"></textarea>
+
+<button id="createRaffleButton">Crear rifa</button>
+<div id="createRaffleMessage" class="status hidden"></div>
+</div>
+</section>
+
 </main>
 
 <footer>Rifas Los Compadres</footer>
 
 <script>
 const SUPABASE_URL = "https://teswxeiglborvjijnzdh.supabase.co";
-const SUPABASE_KEY = "sb_publishable_llRmyzSUl0KQ6FNRChubPw__HqGgvw4";
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const SUPABASE_KEY = "sb_publishable_llRmyzSUl0K0Q6FNRChubPw__HqGgvw4";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 
 const $ = id => document.getElementById(id);
+
 let currentRaffle = null;
 let ticketStatuses = [];
 let selectedTickets = [];
@@ -174,8 +207,10 @@ function money(value) {
   return Number(value || 0).toFixed(2);
 }
 
+// CARGAR RIFAS PUBLICADAS
 async function loadRaffles() {
   $("raffles").textContent = "Cargando rifas...";
+
   const { data, error } = await supabaseClient
     .from("raffles")
     .select("id,title,prize_title,description,price_mxn,ticket_count,draw_at,bank_instructions,terms")
@@ -194,46 +229,60 @@ async function loadRaffles() {
   }
 
   $("raffles").innerHTML = "";
+
   data.forEach(raffle => {
     const card = document.createElement("div");
     card.className = "status";
+
     const title = document.createElement("h3");
     title.textContent = raffle.title;
+
     const detail = document.createElement("p");
     detail.textContent = "Premio: " + (raffle.prize_title || "Por anunciar") +
       " · Boleto: $" + money(raffle.price_mxn) + " MXN";
+
     const button = document.createElement("button");
     button.textContent = "Ver boletos";
     button.addEventListener("click", () => openRaffle(raffle));
+
     card.append(title, detail, button);
     $("raffles").appendChild(card);
   });
 }
 
+// ABRIR RIFA
 async function openRaffle(raffle) {
   currentRaffle = raffle;
   selectedTickets = [];
   currentPage = 0;
   currentReservation = null;
+
   $("rafflePanel").classList.remove("hidden");
   $("reservePanel").classList.remove("hidden");
   $("proofPanel").classList.add("hidden");
+
   $("raffleTitle").textContent = raffle.title;
   $("raffleDescription").textContent = raffle.description || "";
   $("prize").textContent = raffle.prize_title || "Por anunciar";
   $("price").textContent = money(raffle.price_mxn);
+
   $("drawDate").textContent = raffle.draw_at
     ? new Date(raffle.draw_at).toLocaleString("es-MX")
     : "Por confirmar";
-  $("bankInstructions").textContent = raffle.bank_instructions || "Los datos de pago se publicarán próximamente.";
+
+  $("bankInstructions").textContent = raffle.bank_instructions ||
+    "Los datos de pago se publicarán próximamente.";
+
   $("reserveMessage").classList.add("hidden");
   $("ticketSearch").value = "";
   $("ticketFilter").value = "all";
+
   $("rafflePanel").scrollIntoView({behavior:"smooth"});
 
-  const { data, error } = await supabaseClient.rpc("get_public_ticket_status", {
-    p_raffle_id: raffle.id
-  });
+  const { data, error } = await supabaseClient.rpc(
+    "get_public_ticket_status",
+    { p_raffle_id: raffle.id }
+  );
 
   if (error) {
     $("ticketGrid").textContent = "No se pudo consultar el estado de los boletos.";
@@ -245,9 +294,11 @@ async function openRaffle(raffle) {
   renderTickets();
 }
 
+// MOSTRAR BOLETOS
 function renderTickets() {
   const search = $("ticketSearch").value.trim();
   const filter = $("ticketFilter").value;
+
   let list = ticketStatuses.filter(t => {
     const status = String(t.status).toLowerCase();
     const matchesFilter = filter === "all" || status === filter;
@@ -257,11 +308,17 @@ function renderTickets() {
 
   const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
   currentPage = Math.min(currentPage, totalPages - 1);
-  const page = list.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+
+  const page = list.slice(
+    currentPage * pageSize,
+    (currentPage + 1) * pageSize
+  );
 
   $("ticketGrid").innerHTML = "";
+
   page.forEach(ticket => {
     const status = String(ticket.status).toLowerCase();
+
     const button = document.createElement("button");
     button.className = "ticket";
     button.textContent = String(ticket.ticket_number).padStart(4, "0");
@@ -275,12 +332,16 @@ function renderTickets() {
     } else {
       button.addEventListener("click", () => toggleTicket(ticket.ticket_number));
     }
+
     $("ticketGrid").appendChild(button);
   });
 
-  $("pageInfo").textContent = "Página " + (currentPage + 1) + " de " + totalPages;
+  $("pageInfo").textContent =
+    "Página " + (currentPage + 1) + " de " + totalPages;
+
   $("prevPage").disabled = currentPage === 0;
   $("nextPage").disabled = currentPage >= totalPages - 1;
+
   updateTotal();
 }
 
@@ -294,21 +355,42 @@ function toggleTicket(number) {
     }
     selectedTickets.push(number);
   }
+
   renderTickets();
 }
 
 function updateTotal() {
   $("selectedCount").textContent = selectedTickets.length;
-  $("total").textContent = money(selectedTickets.length * Number(currentRaffle?.price_mxn || 0));
+  $("total").textContent = money(
+    selectedTickets.length * Number(currentRaffle?.price_mxn || 0)
+  );
 }
 
-$("ticketSearch").addEventListener("input", () => { currentPage = 0; renderTickets(); });
-$("ticketFilter").addEventListener("change", () => { currentPage = 0; renderTickets(); });
-$("prevPage").addEventListener("click", () => { currentPage--; renderTickets(); });
-$("nextPage").addEventListener("click", () => { currentPage++; renderTickets(); });
+// CONTROLES DE BOLETOS
+$("ticketSearch").addEventListener("input", () => {
+  currentPage = 0;
+  renderTickets();
+});
 
+$("ticketFilter").addEventListener("change", () => {
+  currentPage = 0;
+  renderTickets();
+});
+
+$("prevPage").addEventListener("click", () => {
+  currentPage--;
+  renderTickets();
+});
+
+$("nextPage").addEventListener("click", () => {
+  currentPage++;
+  renderTickets();
+});
+
+// RESERVAR BOLETOS
 $("reserveButton").addEventListener("click", async () => {
   if (!currentRaffle) return;
+
   const name = $("customerName").value.trim();
   const phone = $("customerPhone").value.trim();
 
@@ -316,6 +398,7 @@ $("reserveButton").addEventListener("click", async () => {
     message("reserveMessage", "Escribe tu nombre y teléfono.");
     return;
   }
+
   if (selectedTickets.length === 0) {
     message("reserveMessage", "Selecciona al menos un boleto.");
     return;
@@ -342,24 +425,35 @@ $("reserveButton").addEventListener("click", async () => {
   }
 
   const reservation = Array.isArray(data) ? data[0] : data;
+
   if (!reservation || !reservation.order_id || !reservation.access_code) {
     message("reserveMessage", "La respuesta de la reservación no fue válida. Contacta al administrador antes de volver a intentarlo.");
     return;
   }
 
   currentReservation = reservation;
+
   $("orderId").textContent = reservation.order_id;
   $("accessCode").textContent = reservation.access_code;
+
   $("proofPanel").classList.remove("hidden");
-  message("reserveMessage", "¡Reservación creada! Tienes hasta " +
+
+  message(
+    "reserveMessage",
+    "¡Reservación creada! Tienes hasta " +
     new Date(reservation.expires_at).toLocaleString("es-MX") +
-    " para completar el proceso de pago.");
+    " para completar el proceso de pago."
+  );
+
   selectedTickets = [];
+
   await openRaffle(currentRaffle);
+
   $("proofPanel").classList.remove("hidden");
   $("proofPanel").scrollIntoView({behavior:"smooth"});
 });
 
+// ENVIAR COMPROBANTE
 $("uploadButton").addEventListener("click", async () => {
   if (!currentReservation) {
     message("proofMessage", "No se encontró una reservación activa.");
@@ -367,16 +461,24 @@ $("uploadButton").addEventListener("click", async () => {
   }
 
   const file = $("proofFile").files[0];
+
   if (!file) {
     message("proofMessage", "Selecciona primero tu comprobante.");
     return;
   }
+
   if (file.size > 8 * 1024 * 1024) {
     message("proofMessage", "El archivo supera el límite de 8 MB.");
     return;
   }
 
-  const allowed = ["image/jpeg","image/png","image/webp","application/pdf"];
+  const allowed = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/pdf"
+  ];
+
   if (!allowed.includes(file.type)) {
     message("proofMessage", "Formato no permitido. Usa JPG, PNG, WEBP o PDF.");
     return;
@@ -384,17 +486,22 @@ $("uploadButton").addEventListener("click", async () => {
 
   $("uploadButton").disabled = true;
   $("uploadButton").textContent = "Enviando...";
+
   const form = new FormData();
   form.append("order_id", currentReservation.order_id);
   form.append("access_code", currentReservation.access_code);
   form.append("file", file);
 
   try {
-    const response = await fetch(SUPABASE_URL + "/functions/v1/upload-payment-proof", {
-      method: "POST",
-      headers: { "apikey": SUPABASE_KEY },
-      body: form
-    });
+    const response = await fetch(
+      SUPABASE_URL + "/functions/v1/upload-payment-proof",
+      {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY },
+        body: form
+      }
+    );
+
     const result = await response.json();
 
     if (!response.ok || !result.success) {
@@ -404,17 +511,23 @@ $("uploadButton").addEventListener("click", async () => {
       $("uploadButton").disabled = true;
       $("uploadButton").textContent = "Comprobante enviado";
     }
+
   } catch (error) {
     console.error(error);
     message("proofMessage", "No se pudo conectar con el servidor. Intenta nuevamente.");
   } finally {
-    if (!$("uploadButton").disabled) $("uploadButton").textContent = "Enviar comprobante";
+    if (!$("uploadButton").disabled) {
+      $("uploadButton").textContent = "Enviar comprobante";
+    }
   }
 });
+
+// MOSTRAR FORMULARIO DE ADMINISTRADOR
 $("adminToggle").addEventListener("click", () => {
   $("adminLogin").classList.toggle("hidden");
 });
 
+// INICIAR SESIÓN
 $("adminLoginButton").addEventListener("click", async () => {
   const email = $("adminEmail").value.trim();
   const password = $("adminPassword").value;
@@ -426,7 +539,7 @@ $("adminLoginButton").addEventListener("click", async () => {
 
   $("adminLoginButton").disabled = true;
 
-  const { data, error } = await supabaseClient.auth.signInWithPassword({
+  const { error } = await supabaseClient.auth.signInWithPassword({
     email,
     password
   });
@@ -449,15 +562,19 @@ $("adminLoginButton").addEventListener("click", async () => {
 
   $("adminLogin").classList.add("hidden");
   $("adminDashboard").classList.remove("hidden");
+
   message("adminLoginMessage", "Sesión iniciada correctamente.");
 });
 
+// CERRAR SESIÓN
 $("adminLogout").addEventListener("click", async () => {
   await supabaseClient.auth.signOut();
+
   $("adminDashboard").classList.add("hidden");
   $("adminLogin").classList.remove("hidden");
 });
 
+// CREAR RIFA
 $("createRaffleButton").addEventListener("click", async () => {
   const title = $("newTitle").value.trim();
   const prize = $("newPrize").value.trim();
@@ -508,12 +625,18 @@ $("createRaffleButton").addEventListener("click", async () => {
     return;
   }
 
-  message("createRaffleMessage", "Rifa creada. Identificador: " + data +
-    ". Vamos a comprobar su estado antes de publicarla.");
+  message(
+    "createRaffleMessage",
+    "Rifa creada. Identificador: " + data +
+    ". Vamos a comprobar su estado antes de publicarla."
+  );
 
   await loadRaffles();
 });
+
+// INICIAR PÁGINA
 loadRaffles();
+
 </script>
 </body>
 </html>

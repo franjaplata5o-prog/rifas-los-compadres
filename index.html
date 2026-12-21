@@ -98,6 +98,55 @@ footer{text-align:center;color:#777;padding:25px}
 <input id="proofFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
 <button id="uploadButton">Enviar comprobante</button>
 <div id="proofMessage" class="status hidden"></div>
+<section class="panel" id="adminPanel">
+  <h2>Administración</h2>
+  <button id="adminToggle">Entrar al administrador</button>
+
+  <div id="adminLogin" class="hidden">
+    <h3>Iniciar sesión</h3>
+    <label>Correo electrónico</label>
+    <input id="adminEmail" type="email" placeholder="Tu correo">
+
+    <label>Contraseña</label>
+    <input id="adminPassword" type="password" placeholder="Tu contraseña">
+
+    <button id="adminLoginButton">Iniciar sesión</button>
+    <div id="adminLoginMessage" class="status hidden"></div>
+  </div>
+
+  <div id="adminDashboard" class="hidden">
+    <p>Sesión administrativa iniciada.</p>
+    <button id="adminLogout">Cerrar sesión</button>
+
+    <h3>Crear una nueva rifa</h3>
+
+    <label>Título de la rifa</label>
+    <input id="newTitle" placeholder="Ej. Gran rifa de diciembre">
+
+    <label>Premio</label>
+    <input id="newPrize" placeholder="Ej. Automóvil">
+
+    <label>Descripción</label>
+    <textarea id="newDescription" rows="3" style="width:100%;padding:12px"></textarea>
+
+    <label>Precio por boleto (MXN)</label>
+    <input id="newPrice" type="number" min="1" step="0.01">
+
+    <label>Cantidad de boletos</label>
+    <input id="newCount" type="number" min="1" step="1">
+
+    <label>Fecha y hora del sorteo</label>
+    <input id="newDate" type="datetime-local">
+
+    <label>Instrucciones de pago</label>
+    <textarea id="newBank" rows="3" style="width:100%;padding:12px"></textarea>
+
+    <label>Bases y condiciones</label>
+    <textarea id="newTerms" rows="4" style="width:100%;padding:12px"></textarea>
+
+    <button id="createRaffleButton">Crear rifa</button>
+    <div id="createRaffleMessage" class="status hidden"></div>
+  </div>
 </section>
 </main>
 
@@ -362,7 +411,108 @@ $("uploadButton").addEventListener("click", async () => {
     if (!$("uploadButton").disabled) $("uploadButton").textContent = "Enviar comprobante";
   }
 });
+$("adminToggle").addEventListener("click", () => {
+  $("adminLogin").classList.toggle("hidden");
+});
 
+$("adminLoginButton").addEventListener("click", async () => {
+  const email = $("adminEmail").value.trim();
+  const password = $("adminPassword").value;
+
+  if (!email || !password) {
+    message("adminLoginMessage", "Escribe tu correo y contraseña.");
+    return;
+  }
+
+  $("adminLoginButton").disabled = true;
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  $("adminLoginButton").disabled = false;
+
+  if (error) {
+    message("adminLoginMessage", "No se pudo iniciar sesión. Verifica tus datos.");
+    return;
+  }
+
+  const { data: isAdmin, error: adminError } =
+    await supabaseClient.rpc("is_admin");
+
+  if (adminError || isAdmin !== true) {
+    await supabaseClient.auth.signOut();
+    message("adminLoginMessage", "Esta cuenta no tiene permisos administrativos.");
+    return;
+  }
+
+  $("adminLogin").classList.add("hidden");
+  $("adminDashboard").classList.remove("hidden");
+  message("adminLoginMessage", "Sesión iniciada correctamente.");
+});
+
+$("adminLogout").addEventListener("click", async () => {
+  await supabaseClient.auth.signOut();
+  $("adminDashboard").classList.add("hidden");
+  $("adminLogin").classList.remove("hidden");
+});
+
+$("createRaffleButton").addEventListener("click", async () => {
+  const title = $("newTitle").value.trim();
+  const prize = $("newPrize").value.trim();
+  const description = $("newDescription").value.trim();
+  const price = Number($("newPrice").value);
+  const count = Number($("newCount").value);
+  const date = $("newDate").value;
+  const bank = $("newBank").value.trim();
+  const terms = $("newTerms").value.trim();
+
+  if (!title || !prize || !price || !count || !date) {
+    message("createRaffleMessage", "Completa título, premio, precio, cantidad y fecha.");
+    return;
+  }
+
+  if (price <= 0 || !Number.isInteger(count) || count < 1) {
+    message("createRaffleMessage", "Revisa el precio y la cantidad de boletos.");
+    return;
+  }
+
+  const drawAt = new Date(date);
+
+  if (Number.isNaN(drawAt.getTime()) || drawAt <= new Date()) {
+    message("createRaffleMessage", "La fecha del sorteo debe ser futura.");
+    return;
+  }
+
+  $("createRaffleButton").disabled = true;
+  $("createRaffleButton").textContent = "Creando...";
+
+  const { data, error } = await supabaseClient.rpc("admin_create_raffle", {
+    p_title: title,
+    p_prize_title: prize,
+    p_description: description,
+    p_price_mxn: price,
+    p_ticket_count: count,
+    p_draw_at: drawAt.toISOString(),
+    p_bank_instructions: bank,
+    p_terms: terms
+  });
+
+  $("createRaffleButton").disabled = false;
+  $("createRaffleButton").textContent = "Crear rifa";
+
+  if (error) {
+    console.error(error);
+    message("createRaffleMessage", "No se pudo crear la rifa: " + error.message);
+    return;
+  }
+
+  message("createRaffleMessage", "Rifa creada. Identificador: " + data +
+    ". Vamos a comprobar su estado antes de publicarla.");
+
+  await loadRaffles();
+});
 loadRaffles();
 </script>
 </body>

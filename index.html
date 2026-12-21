@@ -29,6 +29,10 @@ label{font-weight:bold}
 .hidden{display:none}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1}
+.admin-raffle{border:1px solid #e4d9dc;border-radius:10px;padding:14px;margin:12px 0;background:#fff}
+.admin-raffle h4{margin:0 0 8px;color:#651d32}
+.admin-raffle p{margin:5px 0}
+.admin-raffle button{margin-top:10px}
 footer{text-align:center;color:#777;padding:25px}
 </style>
 </head>
@@ -121,7 +125,7 @@ footer{text-align:center;color:#777;padding:25px}
 <div id="proofMessage" class="status hidden"></div>
 </section>
 
-<!-- ADMINISTRADOR: AHORA ESTÁ FUERA DE PROOFPANEL -->
+<!-- ADMINISTRADOR -->
 <section class="panel" id="adminPanel">
 <h2>Administración</h2>
 
@@ -173,6 +177,12 @@ footer{text-align:center;color:#777;padding:25px}
 
 <button id="createRaffleButton">Crear rifa</button>
 <div id="createRaffleMessage" class="status hidden"></div>
+
+<hr>
+<h3>Administrar rifas</h3>
+<p class="small">Aquí aparecen las rifas guardadas. Las rifas en borrador no son visibles al público hasta que pulses «Publicar rifa».</p>
+<div id="adminRafflesMessage" class="status">Inicia sesión para consultar tus rifas.</div>
+<div id="adminRafflesList"></div>
 </div>
 </section>
 
@@ -219,7 +229,7 @@ async function loadRaffles() {
 
   if (error) {
     $("raffles").textContent = "No fue posible cargar las rifas. Intenta actualizar la página.";
-    console.error(error);
+    console.error("Error al cargar rifas públicas:", error);
     return;
   }
 
@@ -303,7 +313,7 @@ function renderTickets() {
     const status = String(t.status).toLowerCase();
     const matchesFilter = filter === "all" || status === filter;
     const matchesSearch = !search ||
-  String(t.ticket_number).padStart(3, "0").includes(search);
+      String(t.ticket_number).padStart(3, "0").includes(search);
     return matchesFilter && matchesSearch;
   });
 
@@ -528,6 +538,105 @@ $("adminToggle").addEventListener("click", () => {
   $("adminLogin").classList.toggle("hidden");
 });
 
+// CARGAR RIFAS EN ADMINISTRACIÓN
+async function loadAdminRaffles() {
+  const list = $("adminRafflesList");
+  const status = $("adminRafflesMessage");
+
+  list.innerHTML = "";
+  status.textContent = "Consultando tus rifas...";
+
+  const { data, error } = await supabaseClient
+    .from("raffles")
+    .select("id,title,prize_title,price_mxn,ticket_count,status,created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error al consultar rifas administrativas:", error);
+    status.textContent = "No se pudieron consultar las rifas: " + error.message;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    status.textContent = "Todavía no hay rifas creadas.";
+    return;
+  }
+
+  status.textContent = "Se encontraron " + data.length + " rifa(s).";
+
+  data.forEach(raffle => {
+    const card = document.createElement("div");
+    card.className = "admin-raffle";
+
+    const title = document.createElement("h4");
+    title.textContent = raffle.title || "Rifa sin título";
+
+    const detail = document.createElement("p");
+    detail.textContent =
+      "Premio: " + (raffle.prize_title || "Por anunciar") +
+      " · Precio: $" + money(raffle.price_mxn) +
+      " · Boletos: " + raffle.ticket_count;
+
+    const state = document.createElement("p");
+    state.textContent = "Estado: " + String(raffle.status || "desconocido").toUpperCase();
+
+    const id = document.createElement("p");
+    id.className = "small";
+    id.textContent = "ID: " + raffle.id;
+
+    card.append(title, detail, state, id);
+
+    if (raffle.status === "draft") {
+      const publishButton = document.createElement("button");
+      publishButton.textContent = "Publicar rifa";
+      publishButton.addEventListener("click", () => publishRaffle(raffle, publishButton));
+      card.appendChild(publishButton);
+    }
+
+    list.appendChild(card);
+  });
+}
+
+// PUBLICAR UNA RIFA
+async function publishRaffle(raffle, button) {
+  const confirmed = window.confirm(
+    '¿Seguro que deseas publicar la rifa "' + raffle.title +
+    '"? Al publicarla será visible para todas las personas.'
+  );
+
+  if (!confirmed) return;
+
+  button.disabled = true;
+  button.textContent = "Publicando...";
+
+  const { data, error } = await supabaseClient
+    .from("raffles")
+    .update({ status: "published" })
+    .eq("id", raffle.id)
+    .eq("status", "draft")
+    .select("id");
+
+  if (error) {
+    console.error("Error al publicar rifa:", error);
+    alert("No se pudo publicar la rifa: " + error.message);
+    button.disabled = false;
+    button.textContent = "Publicar rifa";
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    alert("No se modificó la rifa. Puede que ya no esté en borrador o que falten permisos.");
+    button.disabled = false;
+    button.textContent = "Publicar rifa";
+    await loadAdminRaffles();
+    return;
+  }
+
+  alert("La rifa se publicó correctamente.");
+  await loadAdminRaffles();
+  await loadRaffles();
+}
+
 // INICIAR SESIÓN
 $("adminLoginButton").addEventListener("click", async () => {
   const email = $("adminEmail").value.trim();
@@ -539,6 +648,7 @@ $("adminLoginButton").addEventListener("click", async () => {
   }
 
   $("adminLoginButton").disabled = true;
+  $("adminLoginButton").textContent = "Ingresando...";
 
   const { error } = await supabaseClient.auth.signInWithPassword({
     email,
@@ -546,8 +656,10 @@ $("adminLoginButton").addEventListener("click", async () => {
   });
 
   $("adminLoginButton").disabled = false;
+  $("adminLoginButton").textContent = "Iniciar sesión";
 
   if (error) {
+    console.error("Error de inicio de sesión:", error);
     message("adminLoginMessage", "No se pudo iniciar sesión. Verifica tus datos.");
     return;
   }
@@ -565,6 +677,7 @@ $("adminLoginButton").addEventListener("click", async () => {
   $("adminDashboard").classList.remove("hidden");
 
   message("adminLoginMessage", "Sesión iniciada correctamente.");
+  await loadAdminRaffles();
 });
 
 // CERRAR SESIÓN
@@ -573,6 +686,8 @@ $("adminLogout").addEventListener("click", async () => {
 
   $("adminDashboard").classList.add("hidden");
   $("adminLogin").classList.remove("hidden");
+  $("adminRafflesList").innerHTML = "";
+  $("adminRafflesMessage").textContent = "Inicia sesión para consultar tus rifas.";
 });
 
 // CREAR RIFA
@@ -628,10 +743,11 @@ $("createRaffleButton").addEventListener("click", async () => {
 
   message(
     "createRaffleMessage",
-    "Rifa creada. Identificador: " + data +
-    ". Vamos a comprobar su estado antes de publicarla."
+    "Rifa creada en borrador. Identificador: " + data +
+    ". Puedes revisarla en «Administrar rifas» antes de publicarla."
   );
 
+  await loadAdminRaffles();
   await loadRaffles();
 });
 

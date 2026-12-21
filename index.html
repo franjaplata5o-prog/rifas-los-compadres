@@ -302,7 +302,8 @@ function renderTickets() {
   let list = ticketStatuses.filter(t => {
     const status = String(t.status).toLowerCase();
     const matchesFilter = filter === "all" || status === filter;
-    const matchesSearch = !search || String(t.ticket_number).includes(search);
+    const matchesSearch = !search ||
+  String(t.ticket_number).padStart(3, "0").includes(search);
     return matchesFilter && matchesSearch;
   });
 

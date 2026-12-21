@@ -751,6 +751,190 @@ $("createRaffleButton").addEventListener("click", async () => {
   await loadRaffles();
 });
 
+// EDITAR Y ELIMINAR RIFAS EN BORRADOR
+function dateForInput(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+// RECARGAR ADMINISTRACIÓN CON BOTONES DE EDICIÓN
+async function loadAdminRaffles() {
+  const list = $("adminRafflesList");
+  const status = $("adminRafflesMessage");
+
+  list.innerHTML = "";
+  status.textContent = "Consultando tus rifas...";
+
+  const { data, error } = await supabaseClient
+    .from("raffles")
+    .select("id,title,prize_title,description,price_mxn,ticket_count,draw_at,bank_instructions,terms,status,created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    status.textContent = "No se pudieron consultar las rifas: " + error.message;
+    console.error(error);
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    status.textContent = "Todavía no hay rifas creadas.";
+    return;
+  }
+
+  status.textContent = "Se encontraron " + data.length + " rifa(s).";
+
+  data.forEach(raffle => {
+    const card = document.createElement("div");
+    card.className = "admin-raffle";
+
+    const title = document.createElement("h4");
+    title.textContent = raffle.title || "Rifa sin título";
+
+    const detail = document.createElement("p");
+    detail.textContent =
+      "Premio: " + (raffle.prize_title || "Por anunciar") +
+      " · Precio: $" + money(raffle.price_mxn) +
+      " · Boletos: " + raffle.ticket_count;
+
+    const state = document.createElement("p");
+    state.textContent = "Estado: " + String(raffle.status).toUpperCase();
+
+    const id = document.createElement("p");
+    id.className = "small";
+    id.textContent = "ID: " + raffle.id;
+
+    card.append(title, detail, state, id);
+
+    if (raffle.status === "draft") {
+      const editButton = document.createElement("button");
+      editButton.textContent = "Editar rifa";
+      editButton.addEventListener("click", () => editDraftRaffle(raffle));
+
+      const deleteButton = document.createElement("button");
+      deleteButton.textContent = "Eliminar rifa";
+      deleteButton.style.background = "#777";
+      deleteButton.addEventListener("click", () => deleteDraftRaffle(raffle));
+
+      const publishButton = document.createElement("button");
+      publishButton.textContent = "Publicar rifa";
+      publishButton.addEventListener("click", () => publishRaffle(raffle, publishButton));
+
+      card.append(editButton, deleteButton, publishButton);
+    }
+
+    list.appendChild(card);
+  });
+}
+
+// EDITAR RIFA
+async function editDraftRaffle(raffle) {
+  const title = prompt("Título de la rifa:", raffle.title || "");
+  if (title === null) return;
+
+  const prize = prompt("Premio:", raffle.prize_title || "");
+  if (prize === null) return;
+
+  const description = prompt("Descripción:", raffle.description || "");
+  if (description === null) return;
+
+  const priceText = prompt("Precio por boleto:", raffle.price_mxn);
+  if (priceText === null) return;
+
+  const price = Number(priceText);
+  if (!title.trim() || !prize.trim() || !Number.isFinite(price) || price <= 0) {
+    alert("Revisa el título, el premio y el precio.");
+    return;
+  }
+
+  const dateText = prompt(
+    "Fecha y hora del sorteo (AAAA-MM-DDTHH:MM):",
+    dateForInput(raffle.draw_at)
+  );
+  if (dateText === null) return;
+
+  const drawDate = new Date(dateText);
+  if (Number.isNaN(drawDate.getTime()) || drawDate <= new Date()) {
+    alert("La fecha debe ser válida y futura.");
+    return;
+  }
+
+  const bank = prompt("Instrucciones de pago:", raffle.bank_instructions || "");
+  if (bank === null) return;
+
+  const terms = prompt("Bases y condiciones:", raffle.terms || "");
+  if (terms === null) return;
+
+  const confirmed = confirm("¿Guardar los cambios de esta rifa?");
+  if (!confirmed) return;
+
+  const { error } = await supabaseClient
+    .from("raffles")
+    .update({
+      title: title.trim(),
+      prize_title: prize.trim(),
+      description: description.trim(),
+      price_mxn: price,
+      draw_at: drawDate.toISOString(),
+      bank_instructions: bank.trim(),
+      terms: terms.trim()
+    })
+    .eq("id", raffle.id)
+    .eq("status", "draft");
+
+  if (error) {
+    console.error(error);
+    alert("No se pudieron guardar los cambios: " + error.message);
+    return;
+  }
+
+  alert("Rifa actualizada correctamente.");
+  await loadAdminRaffles();
+  await loadRaffles();
+}
+
+// ELIMINAR RIFA EN BORRADOR
+async function deleteDraftRaffle(raffle) {
+  const confirmed = confirm(
+    '¿Estás seguro de eliminar "' + raffle.title +
+    '"? Esta acción no se puede deshacer.'
+  );
+
+  if (!confirmed) return;
+
+  const secondConfirmation = prompt(
+    'Para confirmar, escribe ELIMINAR:'
+  );
+
+  if (secondConfirmation !== "ELIMINAR") {
+    alert("No se eliminó la rifa.");
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from("raffles")
+    .delete()
+    .eq("id", raffle.id)
+    .eq("status", "draft")
+    .select("id");
+
+  if (error) {
+    console.error(error);
+    alert("No se pudo eliminar la rifa: " + error.message);
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    alert("No se eliminó. Comprueba que siga en borrador y que tengas permisos.");
+    return;
+  }
+
+  alert("Rifa eliminada correctamente.");
+  await loadAdminRaffles();
+  await loadRaffles();
+}
+
 // INICIAR PÁGINA
 loadRaffles();
 
